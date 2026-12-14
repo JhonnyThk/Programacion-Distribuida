@@ -22,7 +22,7 @@
     }
 
     handle_path /app-books* {
-        reverse_proxy http://127.0.0.1:8080 {
+        reverse_proxy http://127.0.0.1:8081 {
             lb_policy round_robin
             health_uri /ping
             health_interval 10s

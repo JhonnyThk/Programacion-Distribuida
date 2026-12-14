@@ -685,6 +685,224 @@ Consul mantiene el registro de servicios y Stork realiza el descubrimiento diná
 
 ---
 
+# Client-Side Discovery vs Server-Side Discovery
+
+Durante las prácticas se implementaron dos enfoques para Service Discovery y Load Balancing.
+
+## Client-Side Discovery
+
+El cliente es responsable de descubrir los servicios disponibles y seleccionar la instancia que atenderá la petición.
+
+Ejemplo implementado:
+
+```text
+app-books
+      │
+      ▼
+
+AuthorRestClient
+
+      │
+      ▼
+
+Stork
+
+      │
+      ▼
+
+Consul
+
+      │
+      ▼
+
+app-authors
+```
+
+Tecnologías utilizadas:
+
+- Consul
+- SmallRye Stork
+
+Ventajas:
+
+- Descubrimiento dinámico de servicios.
+- Integración nativa con Quarkus.
+- Balanceo de carga desde el cliente.
+- Configuración sencilla para microservicios.
+
+---
+
+## Server-Side Discovery
+
+Un balanceador de carga recibe las peticiones y decide qué instancia del servicio atenderá la solicitud.
+
+Arquitectura:
+
+```text
+Cliente
+      │
+      ▼
+
+Balanceador
+
+      │
+      ▼
+
+Instancias disponibles
+```
+
+Tecnologías estudiadas:
+
+- Caddy Server
+- Traefik
+- Nginx
+- HAProxy
+
+Ventajas:
+
+- El cliente no necesita conocer las instancias.
+- Balanceo centralizado.
+- Menor complejidad para los consumidores.
+- Fácil monitoreo y administración.
+
+---
+
+# Reverse Proxy y Load Balancing con Caddy
+
+Se implementó un Reverse Proxy utilizando Caddy Server.
+
+Configuración principal:
+
+```caddy
+{
+    auto_https off
+}
+
+:9090 {
+
+    handle_path /app-authors* {
+        reverse_proxy http://127.0.0.1:8070 http://127.0.0.1:8071 {
+
+            lb_policy round_robin
+
+            health_uri /ping
+
+            health_interval 10s
+        }
+    }
+
+    handle_path /app-books* {
+        reverse_proxy http://127.0.0.1:8081 {
+
+            health_uri /ping
+
+            health_interval 10s
+        }
+    }
+
+}
+```
+
+## Conceptos aprendidos
+
+- Reverse Proxy
+- Health Checks
+- Round Robin
+- Server-Side Discovery
+- Load Balancing
+
+## Arquitectura
+
+```text
+Cliente
+      │
+      ▼
+
+Caddy :9090
+
+      │
+      ├── app-authors :8070
+
+      └── app-authors :8071
+```
+
+---
+
+# Traefik
+
+Se exploró Traefik como Reverse Proxy y Load Balancer para arquitecturas de microservicios.
+
+Configuración inicial:
+
+```yaml
+api:
+  insecure: true
+  dashboard: true
+
+entryPoints:
+  http:
+    address: ":7070"
+
+  traefik:
+    address: ":8888"
+```
+
+---
+
+## Dashboard
+
+Traefik proporciona una interfaz gráfica para monitorear la configuración y los servicios.
+
+Acceso:
+
+```text
+http://localhost:8888/dashboard/
+```
+
+---
+
+## Componentes observados
+
+### Routers
+
+Definen cómo se enrutan las solicitudes hacia los servicios.
+
+### Services
+
+Representan los servicios backend que recibirán las peticiones.
+
+### Middlewares
+
+Permiten interceptar y modificar peticiones o respuestas.
+
+### EntryPoints
+
+Puntos de entrada de Traefik.
+
+Ejemplo:
+
+```text
+HTTP -> :7070
+
+Dashboard -> :8888
+```
+
+---
+
+## Conceptos aprendidos
+
+- Reverse Proxy
+- Load Balancing
+- Dashboard de Monitoreo
+- Routers
+- Services
+- Middlewares
+- EntryPoints
+
+---
+
+
+
 # Base de Datos
 
 ## PostgreSQL
@@ -854,6 +1072,22 @@ Periodo Académico: 2026 - 2027
 ✅ Round Robin
 
 ✅ Load Balancing
+
+✅ Reverse Proxy
+
+✅ Caddy Server
+
+✅ Load Balancing con Caddy
+
+✅ Traefik
+
+✅ Dashboard de Traefik
+
+✅ Client-Side Discovery
+
+✅ Server-Side Discovery
+
+✅ Health Checks en Balanceadores
 
 ---
 
