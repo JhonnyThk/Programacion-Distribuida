@@ -28,20 +28,28 @@ Este repositorio contiene ejercicios, laboratorios y aplicaciones desarrolladas 
 # Estructura del Proyecto
 
 ```text
-prog-distribuida
+prog-distribuida/
 │
-├── web01
-├── web02
-├── web03
-├── app-authors
-├── app-books
-├── app-customers
+├── web01/
+├── web02/
+├── web03/
 │
-├── gradle
+├── app-authors/
+├── app-books/
+├── app-customers/
+├── app-customers-quarkus/
+│
+├── Deployment/
+│   ├── proxy-caddy/
+│   └── proxy-traefik/
+│
+├── gradle/
 ├── gradlew
 ├── gradlew.bat
 └── settings.gradle.kts
 ```
+
+**Nota:** `app-customers-quarkus` utiliza un proyecto Gradle independiente con su propio Wrapper, debido a los requisitos de Quarkus 4.0.2.
 
 ---
 
@@ -528,6 +536,315 @@ Spring expone automáticamente:
 ```
 
 Consul utiliza este endpoint para verificar el estado del servicio.
+
+---
+
+# Proyecto: app-customers-quarkus
+
+Microservicio desarrollado con **Quarkus 4.0.2**, utilizando Gradle con Kotlin DSL y Java 25.
+
+Este proyecto corresponde a una actividad académica de Programación Distribuida cuyo objetivo es implementar los patrones de diseño y comunicación entre microservicios estudiados durante el curso.
+
+## Tecnologías
+
+- Java 25
+- Quarkus 4.0.2
+- Gradle 9.9.0
+- Kotlin DSL
+- Jakarta REST
+- CDI
+- MicroProfile Config
+- MicroProfile REST Client
+- JSON-B
+- Jackson
+- HashiCorp Consul
+- SmallRye Stork
+- Vert.x Consul Client
+
+## Conceptos implementados
+
+- Arquitectura de microservicios.
+- Configuración externa.
+- Inyección de dependencias.
+- REST API.
+- DTOs.
+- Service Layer.
+- REST Client.
+- Proxy generado automáticamente.
+- Service Discovery dinámico.
+- Self Registration.
+- Health Checks.
+- Load Balancing.
+- Round Robin.
+- Comunicación entre microservicios.
+
+## Estructura del módulo
+
+```text
+app-customers-quarkus/
+│
+├── src/
+│   └── main/
+│       ├── java/
+│       │   └── com/programacion/distribuida/customers/
+│       │       ├── clients/
+│       │       │   └── BookRestClient.java
+│       │       ├── config/
+│       │       │   └── CustomersLifeCycle.java
+│       │       ├── dtos/
+│       │       │   ├── BookDto.java
+│       │       │   └── CustomerDto.java
+│       │       ├── rest/
+│       │       │   ├── CustomerRest.java
+│       │       │   └── PingRest.java
+│       │       └── services/
+│       │           ├── CustomerService.java
+│       │           └── CustomerServiceImpl.java
+│       │
+│       └── resources/
+│           └── application.properties
+│
+├── gradle/
+├── gradlew
+├── gradlew.bat
+├── build.gradle.kts
+└── settings.gradle.kts
+```
+
+## Configuración
+
+El microservicio utiliza el puerto:
+
+```properties
+quarkus.http.port=8090
+quarkus.http.host=0.0.0.0
+```
+
+Nombre del servicio:
+
+```properties
+app.name=app-customers
+app.title=App Customers
+```
+
+Configuración de Consul:
+
+```properties
+consul.host=${CONSUL_HOST:127.0.0.1}
+consul.port=${CONSUL_PORT:8500}
+```
+
+## Registro dinámico con Consul
+
+Se implementó la clase:
+
+```java
+CustomersLifeCycle
+```
+
+Esta clase utiliza los eventos del ciclo de vida de Quarkus.
+
+### Registro del servicio
+
+```java
+@Observes StartupEvent
+```
+
+Al iniciar la aplicación, se ejecuta:
+
+```java
+client.registerService(serviceOptions);
+```
+
+El servicio se registra en Consul con:
+
+- Nombre: `app-customers`
+- Dirección: nombre del host
+- Puerto: `8090`
+- Health Check: `/ping`
+
+### Eliminación del registro
+
+```java
+@Observes ShutdownEvent
+```
+
+Al finalizar la aplicación, se ejecuta:
+
+```java
+client.deregisterService(serviceId);
+```
+
+Este mecanismo implementa el patrón **Self Registration**.
+
+## Health Check
+
+Se implementó el endpoint:
+
+```http
+GET /ping
+```
+
+Respuesta:
+
+```text
+pong
+```
+
+Consul utiliza este endpoint para verificar periódicamente la disponibilidad del microservicio.
+
+## REST Client
+
+Se implementó:
+
+```java
+BookRestClient
+```
+
+Configurado mediante:
+
+```java
+@RegisterRestClient(baseUri = "stork://app-books")
+```
+
+Esto permite consumir el microservicio `app-books` sin utilizar una dirección fija.
+
+## Service Discovery con SmallRye Stork
+
+Se implementó descubrimiento dinámico utilizando Consul.
+
+```properties
+quarkus.stork.app-books.service-discovery.type=consul
+quarkus.stork.app-books.service-discovery.consul-host=${CONSUL_HOST:localhost}
+quarkus.stork.app-books.service-discovery.consul-port=${CONSUL_PORT:8500}
+quarkus.stork.app-books.service-discovery.application=app-books
+quarkus.stork.app-books.service-discovery.refresh-period=5s
+quarkus.stork.app-books.load-balancer.type=round-robin
+```
+
+### Funcionamiento
+
+1. `app-customers` solicita información de libros.
+2. El REST Client utiliza Stork.
+3. Stork consulta Consul para descubrir las instancias de `app-books`.
+4. El balanceador selecciona una instancia disponible.
+5. Se realiza la petición HTTP.
+6. Los datos recibidos se convierten en objetos Java.
+
+## Endpoints
+
+### Health Check
+
+```http
+GET http://localhost:8090/ping
+```
+
+Respuesta:
+
+```text
+pong
+```
+
+### Consultar clientes
+
+```http
+GET http://localhost:8090/customers
+```
+
+Este endpoint devuelve datos de demostración mediante `CustomerServiceImpl`.
+
+**Nota:** esta versión no implementa persistencia de clientes en PostgreSQL.
+
+### Consultar libros mediante REST Client
+
+```http
+GET http://localhost:8090/customers/books
+```
+
+Este endpoint obtiene información desde `app-books` utilizando MicroProfile REST Client, Stork y Consul.
+
+## Arquitectura
+
+```text
+app-customers-quarkus :8090
+          |
+          v
+     CustomerRest
+          |
+          v
+   CustomerServiceImpl
+          |
+          v
+     BookRestClient
+          |
+          v
+    SmallRye Stork
+          |
+          v
+        Consul
+          |
+          v
+    app-books :8081
+          |
+          v
+     app-authors
+```
+
+## Pruebas realizadas
+
+- Compilación exitosa con Quarkus 4.0.2.
+- Ejecución mediante Gradle 9.9.0.
+- Respuesta correcta del endpoint `/ping`.
+- Registro automático de `app-customers` en Consul.
+- Descubrimiento de `app-books` mediante Stork.
+- Consumo exitoso de la API REST de libros.
+- Recepción de información JSON de libros y autores.
+
+## Ejecución
+
+Desde la carpeta `app-customers-quarkus`:
+
+```powershell
+.\gradlew.bat quarkusDev
+```
+
+Antes de probar la integración, deben estar ejecutándose:
+
+- Consul en el puerto 8500.
+- `app-books` en el puerto 8081.
+- Las instancias de `app-authors` necesarias para la práctica.
+
+## Estado
+
+✅ Quarkus 4.0.2
+
+✅ Gradle 9.9.0 + Kotlin DSL
+
+✅ Java 25
+
+✅ Configuración externa
+
+✅ REST API
+
+✅ DTOs
+
+✅ Service Layer
+
+✅ REST Client
+
+✅ Registro dinámico en Consul
+
+✅ Self Registration
+
+✅ Health Checks
+
+✅ SmallRye Stork
+
+✅ Service Discovery dinámico
+
+✅ Round Robin configurado
+
+✅ Comunicación entre microservicios verificada
 
 ---
 
