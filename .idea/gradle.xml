@@ -17,6 +17,14 @@
           </set>
         </option>
       </GradleProjectSettings>
+      <GradleProjectSettings>
+        <option name="externalProjectPath" value="$PROJECT_DIR$/app-customers-quarkus" />
+        <option name="modules">
+          <set>
+            <option value="$PROJECT_DIR$/app-customers-quarkus" />
+          </set>
+        </option>
+      </GradleProjectSettings>
     </option>
   </component>
 </project>
