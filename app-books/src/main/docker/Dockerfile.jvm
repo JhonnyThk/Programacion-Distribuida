@@ -1,0 +1,19 @@
+#-- crear la imagen
+#docker build -f src/main/docker/Dockerfile.jvm -t app-books .
+#docker image ls <- listar imagenes
+#docker run --rm --name app-books1 app-books
+
+FROM eclipse-temurin:25.0.5.1_2-jre-resolute
+
+ENV LANGUAGE='en_US:en'
+
+RUN mkdir /app
+WORKDIR /app
+
+# primero se ponen los directiorios que no cambian con el tiempo para mas facilidad en la reconstruccion de la imagen
+COPY build/quarkus-app/lib ./lib
+COPY build/quarkus-app/quarkus ./quarkus
+COPY build/quarkus-app/app ./app
+COPY build/quarkus-app/quarkus-run.jar app.jar
+
+CMD ["java", "-jar", "app.jar"]
